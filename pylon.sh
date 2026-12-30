@@ -2,9 +2,8 @@
 # pylon.sh — One-stop Alfa (AWUS1900 / RTL8814AU) setup + mode switcher for Kali
 set -euo pipefail
 
-REQ_PKGS=(iw rfkill macchanger ethtool nftables)
+REQ_PKGS=(iw rfkill macchanger ethtool nftables util-linux)
 UDEV_RULE="/etc/udev/rules.d/10-pylon.rules"
-NFT_FILE="/etc/nftables-pylon.nft"
 IFACE="PYLON"
 
 need_root() { [[ $EUID -eq 0 ]] || { echo "Run as root (sudo $0 $*)"; exit 1; }; }
@@ -40,58 +39,66 @@ ensure_packages() {
   DEBIAN_FRONTEND=noninteractive apt install -y "${REQ_PKGS[@]}"
 }
 
-ensure_nft_base() {
-  # Minimal nftables base with a set for iface names and a drop chain for egress
-  [[ -f "$NFT_FILE" ]] || cat > "$NFT_FILE" <<'EOF'
-flush ruleset
-table inet pylon {
-  set ifaces { type ifname; flags interval; }
-  chain egress_pylon {
-    type filter hook output priority 0; policy accept;
-    oifname @ifaces counter drop
-  }
-}
-EOF
-  systemctl enable nftables >/dev/null 2>&1 || true
-  if ! nft list tables 2>/dev/null | grep -q '^table inet pylon$'; then
-    nft -f "$NFT_FILE"
+# Exclusive PYLON wireless table: never load an existing on-disk ruleset.
+# The ingestion firewall and all other tables are outside this boundary.
+set_wireless_egress() {
+  local state="$1" tables batch
+  case "$state" in
+    blocked|open) ;;
+    *) echo "[pylon] Invalid firewall state." >&2; return 1 ;;
+  esac
+  if ! tables="$(nft list tables)"; then
+    echo "[pylon] Cannot inspect firewall tables." >&2
+    return 1
+  fi
+  batch='create table inet pylon
+add set inet pylon ifaces { type ifname; }
+add chain inet pylon egress_pylon { type filter hook output priority 0; policy accept; }
+add rule inet pylon egress_pylon oifname @ifaces counter drop'
+  if [[ $'\n'"$tables"$'\n' == *$'\ntable inet pylon\n'* ]]; then
+    batch='delete table inet pylon'$'\n'"$batch"
+  fi
+  if [[ "$state" == blocked ]]; then
+    batch+=$'\n''add element inet pylon ifaces { "PYLON" }'
+  fi
+  if ! nft -c -f - <<< "$batch"; then
+    echo "[pylon] Wireless firewall validation failed; no changes applied." >&2
+    return 1
+  fi
+  if ! nft -f - <<< "$batch"; then
+    echo "[pylon] Wireless firewall transaction failed." >&2
+    return 1
   fi
 }
 
-add_iface_to_drop() {
-  ensure_nft_base
-  nft add element inet pylon ifaces { "$IFACE" } 2>/dev/null || true
-}
-
-remove_iface_from_drop() {
-  nft list tables 2>/dev/null | grep -q '^table inet pylon$' || return 0
-  nft delete element inet pylon ifaces { "$IFACE" } 2>/dev/null || true
-}
+add_iface_to_drop() { set_wireless_egress blocked; }
+remove_iface_from_drop() { set_wireless_egress open; }
 
 listen_mode() {
-  # Stealth: monitor mode, randomized MAC, low TX power, no outbound frames
-  exists "$IFACE" || { echo "Interface $IFACE not found. Is udev rule applied + device replugged?"; exit 1; }
+  exists "$IFACE" || { echo "Interface $IFACE not found." >&2; return 1; }
+  # Install the local IPv4/IPv6 output block before the interface is changed.
+  add_iface_to_drop || return 1
   nmcli device set "$IFACE" managed no 2>/dev/null || true
-  ip link set "$IFACE" down
-  macchanger -r "$IFACE" >/dev/null || true
-  iw dev "$IFACE" set type monitor 2>/dev/null || true
-  ip link set "$IFACE" up
-  iwconfig "$IFACE" txpower 10 >/dev/null 2>&1 || true  # quiet default
-  add_iface_to_drop
-  echo "[pylon] $IFACE => LISTEN: monitor mode, MAC randomized, txpower=10 dBm, outbound blocked."
+  ip link set "$IFACE" down || return 1
+  macchanger -r "$IFACE" >/dev/null || echo "[pylon] WARNING: MAC randomization failed." >&2
+  iw dev "$IFACE" set type monitor || return 1
+  [[ "$(curr_mode)" == monitor ]] || { echo "[pylon] Monitor mode not confirmed." >&2; return 1; }
+  ip link set "$IFACE" up || return 1
+  iwconfig "$IFACE" txpower 10 >/dev/null 2>&1 || echo "[pylon] WARNING: TX power setting failed." >&2
+  echo "[pylon] $IFACE => LISTEN: monitor mode; local IP output blocked by PYLON."
 }
 
 loud_mode() {
-  # Active: managed mode, randomized MAC, outbound allowed
-  exists "$IFACE" || { echo "Interface $IFACE not found."; exit 1; }
-  ip link set "$IFACE" down
-  macchanger -r "$IFACE" >/dev/null || true
-  iw dev "$IFACE" set type managed 2>/dev/null || true
-  ip link set "$IFACE" up
-  remove_iface_from_drop
-  # Optional: let NM manage it again (comment out if you prefer manual)
-  # nmcli device set "$IFACE" managed yes 2>/dev/null || true
-  echo "[pylon] $IFACE => LOUD: managed mode, MAC randomized, outbound permitted."
+  exists "$IFACE" || { echo "Interface $IFACE not found." >&2; return 1; }
+  # Preserve the output block until the managed-mode transition succeeds.
+  add_iface_to_drop || return 1
+  ip link set "$IFACE" down || return 1
+  macchanger -r "$IFACE" >/dev/null || echo "[pylon] WARNING: MAC randomization failed." >&2
+  iw dev "$IFACE" set type managed || return 1
+  [[ "$(curr_mode)" == managed ]] || { echo "[pylon] Managed mode not confirmed." >&2; return 1; }
+  ip link set "$IFACE" up || return 1
+  remove_iface_from_drop || return 1
+  echo "[pylon] $IFACE => LOUD: managed mode; PYLON output block removed. Other firewall policies remain in force."
 }
 
 switch_mode() {
@@ -117,7 +124,7 @@ audit() {
     echo "Interface $IFACE not present. Replug device or check udev rule."
   fi
   echo "---- nftables ----"
-  nft list ruleset 2>/dev/null | sed -n '/table inet pylon/,$p' | sed 's/^/  /' || echo "  (no pylon table)"
+  nft list table inet pylon 2>/dev/null | sed 's/^/  /' || echo "  (PYLON table absent or not queryable)"
   echo "-------------------"
 }
 
@@ -202,7 +209,7 @@ Usage: sudo pylon.sh <command>
 
 Commands:
   setup           Install deps, detect Alfa (VID:PID), write udev rule -> $IFACE
-  listen          Stealth mode (monitor, rand MAC, txpower 10, outbound blocked)
+  listen          Monitor mode; block local IP output on PYLON
   loud            Active mode  (managed, rand MAC, outbound allowed)
   switch          Toggle between listen/loud based on current mode
   audit           Print current $IFACE mode, MACs, driver, nftables state
@@ -217,6 +224,14 @@ EOF
 
 main() {
   local cmd="${1:-}"; shift || true
+  case "$cmd" in
+    listen|loud|switch|toggle|boot-listen)
+      need_root "$cmd"
+      # /run is root-managed; serialize PYLON mode and boot changes.
+      exec 9>/run/pylon-wireless.lock
+      flock -n 9 || { echo "[pylon] Another wireless operation is active." >&2; return 1; }
+      ;;
+  esac
   case "$cmd" in
     setup)           setup ;;
     listen)          listen_mode ;;
@@ -236,19 +251,3 @@ main() {
 }
 
 main "$@"
-toggle)
-        IFACE="PYLON"
-        LOW=10
-        HIGH=20
-        current=$(iw dev $IFACE info | awk '/txpower/ {print int($2)}')
-
-        if [ "$current" -ge "$HIGH" ]; then
-            echo "[*] Switching $IFACE Tx power -> $LOW dBm (stealth mode)"
-            sudo iw dev $IFACE set txpower fixed ${LOW}00
-        else
-            echo "[*] Switching $IFACE Tx power -> $HIGH dBm (full power)"
-            sudo iw dev $IFACE set txpower fixed ${HIGH}00
-        fi
-
-        iw dev $IFACE info | grep txpower
-        ;;
