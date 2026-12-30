@@ -1,0 +1,11 @@
+[Unit]
+Description=PYLON periodically run normalize
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=15s
+Unit=pylon-normalize.service
+
+[Install]
+WantedBy=timers.target
