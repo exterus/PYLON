@@ -1,0 +1,20 @@
+[Unit]
+Description=PYLON Trusted Evidence Ingestion
+After=pylon-ingest-ssh.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/pylon/bin/pylon-ingest.py
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/pylon/telemetry/archive
+ReadWritePaths=/var/lib/pylon-ingest
+CPUQuota=50%
+MemoryMax=512M
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=600

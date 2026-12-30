@@ -1,0 +1,26 @@
+Port 22
+AddressFamily inet
+ListenAddress 192.0.2.129
+
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+
+AuthorizedKeysFile .ssh/authorized_keys
+AllowUsers pylon_operator@192.0.2.1
+
+DisableForwarding yes
+X11Forwarding no
+PermitTunnel no
+PermitTTY no
+PermitUserRC no
+MaxAuthTries 3
+LoginGraceTime 30
+LogLevel VERBOSE
+
+ForceCommand internal-sftp
+Subsystem sftp internal-sftp

@@ -1,0 +1,12 @@
+[Unit]
+Description=PYLON Ingestion Network Security Policy
+After=nftables.service
+Before=pylon-ingest-ssh.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pylon/bin/ingest-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
