@@ -1,0 +1,2 @@
+[Unit]
+OnFailure=pylon-audit-alert@%n.service

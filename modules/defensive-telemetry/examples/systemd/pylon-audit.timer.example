@@ -1,0 +1,11 @@
+[Unit]
+Description=PYLON Hourly Security Audit
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+Unit=pylon-audit.service
+
+[Install]
+WantedBy=timers.target

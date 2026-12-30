@@ -1,0 +1,26 @@
+[Unit]
+Description=PYLON Local Audit Failure Event (%i)
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStartPre=/usr/bin/sha256sum --check --strict --status /var/lib/pylon-audit/alert.sha256
+ExecStart=/usr/bin/python3 /opt/pylon/bin/pylon-audit-alert.py %i
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+ReadWritePaths=/var/lib/pylon-audit/events
+CPUQuota=25%
+MemoryMax=128M
+TimeoutStartSec=180
+StandardOutput=journal
+StandardError=journal

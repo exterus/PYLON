@@ -42,3 +42,10 @@ __pycache__/
 !/logs/.gitkeep
 /output/*
 !/output/.gitkeep
+
+# Private continuous audit state, reports, and event streams.
+*.ndjson
+audit.json
+/baseline/
+/events/
+/audit-state/
