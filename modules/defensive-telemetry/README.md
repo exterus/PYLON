@@ -72,3 +72,9 @@ limits. Test in a disposable lab before deployment.
 
 Keep the operational installation separate from the source repository.
 Never copy an entire live installation or configuration directory into Git.
+
+## Continuous security assurance
+
+See [AUDIT.md](AUDIT.md) for the independent auditor, scheduled verification,
+local failure event handler, synthetic tests and deployment contract. These are
+reviewable examples, not an installer or a private baseline export.
