@@ -1,55 +1,34 @@
 # PYLON
 
+PYLON combines wireless interface management with defensive telemetry, evidence processing and local audit tools. This checkout is a development build.
 
-**Stealth & Control Wrapper for ALFA Wireless Adapters on Kali Linux**
-Mainly for the AWUS1900 802.11ac 1900 Mbps Dual band 2.4/5 GHz Wi-Fi USB Adapter
+## Read-only checks
 
-PYLON is a simple shell framework to manage your ALFA USB WiFi adapter for **HTB labs**, **CEH practice**, or personal research.  
-It provides easy toggling between **LISTEN mode** and **active managed mode** while minimizing unnecessary wireless footprint.
-
----
-
-## Features
-
-- 🔒 **Listen mode**:
-  - Monitor mode enabled
-  - Randomized MAC address
-  - TX power lowered to reduce signal leakage
-  - `nftables` blocks locally generated IPv4 and IPv6 output on PYLON. Raw link-layer transmissions are outside this rule. See [firewall scope](docs/wireless-firewall.md).
-
-- 📡 **Loud mode** (active):
-  - Managed mode enabled
-  - Randomized MAC address
-  - Removes only the PYLON output block
-
-- 🔀 **Switch command** to toggle between listen/loud
-- 📑 **Audit command** to print current adapter state (MACs, driver, nftables, etc.)
-- ⚙️ **Boot mode** option — auto-start in LISTEN mode each boot
-- Automatic **udev rule** renames your ALFA interface to `PYLON`
-
----
-
-## Installation
+From the repository root, run these as your normal user.
 
 ```bash
-git clone https://github.com/Exterus/PYLON.git
-cd PYLON
-sudo ./pylon.sh setup
-Usage
+./pylon.sh --version
+./pylon.sh help
+./pylon.sh doctor
+./pylon.sh status
+```
 
-After setup, you can toggle modes with:
+The version identifies this source tree. The doctor command checks selected commands on PATH. It does not certify deployment readiness. Status queries the local Suricata service, dashboard unit and three timers. Active timers alone do not confirm successful jobs or a passing audit.
 
-sudo /usr/local/bin/pylon.sh listen     # LISTEN (monitor, txpower 10, random MAC, local IPv4/IPv6 output blocked on PYLON)
-sudo /usr/local/bin/pylon.sh loud       # Active mode (managed, random MAC, PYLON block removed)
-sudo /usr/local/bin/pylon.sh switch     # Toggle between modes
-sudo /usr/local/bin/pylon.sh audit      # Print current PYLON state
-sudo /usr/local/bin/pylon.sh boot-listen on   # Auto start in listen mode at boot
+Doctor and status return 0 when all listed checks pass, 1 for missing tools or non-active units, and 2 for invalid arguments, invalid version data or unavailable systemd support as applicable.
 
-License
+## Layout and installation
+
+The launcher resolves modules relative to its own directory. Keep VERSION, modules and scripts alongside it. The controller entry points are `./pylon.sh wireless <command>` and `./pylon.sh legacy <command>`. Other listed module names are reserved.
+
+Wireless setup handles dependencies and device naming. It does not install a system-wide launcher. Boot integration still expects a standalone controller at `/usr/local/bin/pylon.sh`. Do not replace that file with this dispatcher or enable boot integration from this checkout.
+
+See [firewall scope](docs/wireless-firewall.md), [defensive telemetry](modules/defensive-telemetry/README.md), [deployment](docs/deployment.md), [testing](docs/testing.md) and [release history](CHANGELOG.md).
+
+## License and acknowledgement
 
 MIT License. See LICENSE for details.
 
 Acknowledgment:
 This project references and builds upon morrownr’s rtl8814au driver, which is GPLv2 licensed.
 All credit for driver development goes to morrownr and contributors.
-EOF
