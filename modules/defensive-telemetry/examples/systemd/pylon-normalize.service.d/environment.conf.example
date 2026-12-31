@@ -1,0 +1,4 @@
+[Service]
+Environment=HOME=/var/lib/pylon-normalize/home
+Environment=XDG_CONFIG_HOME=/var/lib/pylon-normalize/config
+Environment=XDG_CACHE_HOME=/var/lib/pylon-normalize/cache

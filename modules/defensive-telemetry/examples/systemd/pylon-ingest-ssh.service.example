@@ -1,0 +1,15 @@
+[Unit]
+Description=PYLON Restricted Automation SFTP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/install -d -m 755 /run/sshd
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/sshd_config_pylon_ingest
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/sshd_config_pylon_ingest
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -18,3 +18,49 @@ services/elasticsearch/data/*
 # Fleet TLS private material and generated archives
 certs/**/*.key
 certs/**/*.zip
+
+# PYLON repository protection
+.env.*
+!.env.example
+*.pcap
+*.pcapng
+*.cap
+*.etl
+*.evtx
+*.ndjson
+*.pfx
+*.kdbx
+*.bak
+*.bak-*
+*.swp
+*~
+__pycache__/
+*.pyc
+
+# Authentication material
+.ssh/
+authorized_keys*
+known_hosts*
+ssh_host_*
+id_ed25519*
+id_rsa*
+
+# Runtime evidence and private records
+/telemetry/
+/archive/
+/staging/
+/processed/
+/incoming/
+/captures/
+/incidents/
+/baseline/
+/audit-state/
+/events/
+/output/*
+!/output/.gitkeep
+audit.json
+INGESTION.txt
+PROCESSING.txt
+runtime.sha256
+scheduler.sha256
+alert.sha256

@@ -1,0 +1,11 @@
+[Unit]
+Description=PYLON periodically run ingest
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=15s
+Unit=pylon-ingest.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+table inet pylon_ingest {
+    chain input {
+        type filter hook input priority -10;
+        policy accept;
+
+        iifname "eth1" \
+            ip saddr 192.0.2.1 \
+            ip daddr 192.0.2.129 \
+            tcp dport 2222 \
+            counter accept
+
+        tcp dport 2222 counter drop
+    }
+}

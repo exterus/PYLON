@@ -1,0 +1,15 @@
+[Unit]
+Description=PYLON Persistent Monitoring Dashboard
+After=network-online.target suricata.service pylon-ssh.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/pylon/bin/pylon-dashboard.sh
+ExecStop=-/usr/bin/tmux kill-session -t pylon-suricata
+RemainAfterExit=yes
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
