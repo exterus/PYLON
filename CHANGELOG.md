@@ -14,11 +14,42 @@ Inventory checked 2026-12-30. Dates for commits use UTC. GitHub Release publicat
 
 - 2026-12-30 · [223ff69](https://github.com/exterus/PYLON/commit/223ff69fb4e0e3a3045e4a1108eeda4ad05cef92) merged wireless firewall isolation (#3). The controller scopes changes to its own table. LISTEN restricts locally generated IPv4/IPv6 output on PYLON. Raw link-layer transmission is outside that protection.
 
-### Pending review — outside both branch tips
+### Wireless reliability and recovery
 
-The LISTEN recovery patches address @cschanhniem’s review on #3. They clarify firewall scope, add successful LISTEN coverage and attempt conditional link recovery while retaining the block on failure. Recovery may cause NetworkManager to reconnect. It does not restore the prior MAC or connection.
+#### Fixed
 
-Lab results reported for the patched worktrees on the tips above include seven regression tests per branch, three isolated kernel transaction checks and clean changed-file Gitleaks scans. Four pre-existing curl-auth-user findings remain in the full main scan. Physical AWUS1900 recovery is unverified.
+- Added conditional adapter recovery following unsuccessful
+  LISTEN transitions.
+- Retained the PYLON firewall restriction during recovery.
+- Accounted for previous administrative link state and
+  NetworkManager ownership.
+- Added explicit recovery outcome reporting.
+
+#### Documentation
+
+- Clarified the scope of locally generated IPv4 and IPv6
+  output restrictions.
+- Documented recovery limitations and possible reconnection.
+
+#### Validation
+
+- Seven wireless regression tests passed on each candidate.
+- Four security assurance tests passed on develop.
+- Three isolated kernel firewall transaction checks passed.
+- Changed-file Gitleaks scans reported no findings.
+- Four pre-existing Compose scanner findings remain on main.
+
+#### Known limitations
+
+- Physical AWUS1900 recovery remains unverified.
+- Recovery does not restore the previous MAC address
+  or network connection.
+
+#### Acknowledgements
+
+- Thanks to @cschanhniem for the independent review of
+  PR #3 and recommendations concerning recovery,
+  documentation accuracy and regression coverage.
 
 ## v0.3
 The remote advertised one annotated tag. The local tag listing shows 2026-07-24 and the subject “PYLON baseline - hostname, prompt, Docker, Git configured”. Tag object `32dfb1ff18ede1c3feb238c71d552fe60f4030cf` points to the commit below. The tag listing date and UTC commit date describe different metadata.

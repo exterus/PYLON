@@ -74,16 +74,36 @@ add rule inet pylon egress_pylon oifname @ifaces counter drop'
 add_iface_to_drop() { set_wireless_egress blocked; }
 remove_iface_from_drop() { set_wireless_egress open; }
 
+enter_monitor() {
+  macchanger -r "$IFACE" >/dev/null || echo "[pylon] WARNING: MAC randomization failed." >&2
+  iw dev "$IFACE" set type monitor || return 1
+  [[ "$(curr_mode)" == monitor ]] || return 1
+  ip link set "$IFACE" up
+}
+
 listen_mode() {
   exists "$IFACE" || { echo "Interface $IFACE not found." >&2; return 1; }
   # Install the local IPv4/IPv6 output block before the interface is changed.
   add_iface_to_drop || return 1
+  local link="" prior="" owner=""
+  link=$(ip -o link show dev "$IFACE") || link=""
+  prior=$(curr_mode) || prior=""
+  owner=$(LC_ALL=C nmcli -g GENERAL.NM-MANAGED device show "$IFACE" 2>/dev/null) || owner=""
   nmcli device set "$IFACE" managed no 2>/dev/null || true
-  ip link set "$IFACE" down || return 1
-  macchanger -r "$IFACE" >/dev/null || echo "[pylon] WARNING: MAC randomization failed." >&2
-  iw dev "$IFACE" set type monitor || return 1
-  [[ "$(curr_mode)" == monitor ]] || { echo "[pylon] Monitor mode not confirmed." >&2; return 1; }
-  ip link set "$IFACE" up || return 1
+  if ! ip link set "$IFACE" down ||
+     ! enter_monitor; then
+    echo "[pylon] LISTEN failed. Output block retained." >&2
+    if [[ $link =~ (\<|,)UP(,|\>) && $prior == managed &&
+          ( $owner == yes || $owner == no ) ]] &&
+       [[ $(curr_mode) == managed ]] &&
+       ip link set "$IFACE" up &&
+       { [[ $owner == no ]] || nmcli device set "$IFACE" managed yes; }; then
+      echo "[pylon] Link recovery commands succeeded." >&2
+    else
+      echo "[pylon] Recovery skipped or incomplete. Check adapter state." >&2
+    fi
+    return 1
+  fi
   iwconfig "$IFACE" txpower 10 >/dev/null 2>&1 || echo "[pylon] WARNING: TX power setting failed." >&2
   echo "[pylon] $IFACE => LISTEN: monitor mode; local IP output blocked by PYLON."
 }

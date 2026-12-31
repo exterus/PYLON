@@ -4,6 +4,8 @@ The wireless mode commands own only `inet pylon`. Do not place unrelated rules o
 
 LISTEN installs an output-hook block for locally generated IPv4/IPv6 network traffic on the PYLON interface before changing its mode. This is not a hardware RF transmission interlock, bridge/forwarding control, or guarantee against raw link-layer transmission. MAC and TX-power changes remain best-effort, with warnings. LOUD removes the PYLON block only after managed mode and link-up succeed; other firewall controls still apply. PYLON serializes mode operations with a root-owned lock in `/run`. Other firewall managers must not overwrite the reserved table while PYLON uses it.
 
+If LISTEN fails after installing the block, it reports failure and retains the block. Recovery attempts to restore link and NetworkManager control only for a previously up, managed-mode interface that still reports managed mode and has known NetworkManager ownership. Re-enabling NetworkManager can trigger reconnection. MAC addresses and previous connections are not restored. Check the adapter manually after any failure.
+
 ## Regression tests
 
 From the repository root, as a normal user:
