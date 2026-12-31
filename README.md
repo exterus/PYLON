@@ -5,22 +5,22 @@
 Mainly for the AWUS1900 802.11ac 1900 Mbps Dual band 2.4/5 GHz Wi-Fi USB Adapter
 
 PYLON is a simple shell framework to manage your ALFA USB WiFi adapter for **HTB labs**, **CEH practice**, or personal research.  
-It provides easy toggling between **listen-only stealth mode** and **active managed mode** while minimizing unnecessary wireless footprint.
+It provides easy toggling between **LISTEN mode** and **active managed mode** while minimizing unnecessary wireless footprint.
 
 ---
 
 ## Features
 
-- 🔒 **Listen mode** (stealth):
+- 🔒 **Listen mode**:
   - Monitor mode enabled
   - Randomized MAC address
   - TX power lowered to reduce signal leakage
-  - Outbound traffic blocked with `nftables`
+  - `nftables` blocks locally generated IPv4 and IPv6 output on PYLON. Raw link-layer transmissions are outside this rule. See [firewall scope](docs/wireless-firewall.md).
 
 - 📡 **Loud mode** (active):
   - Managed mode enabled
   - Randomized MAC address
-  - Outbound traffic allowed
+  - Removes only the PYLON output block
 
 - 🔀 **Switch command** to toggle between listen/loud
 - 📑 **Audit command** to print current adapter state (MACs, driver, nftables, etc.)
@@ -39,8 +39,8 @@ Usage
 
 After setup, you can toggle modes with:
 
-sudo /usr/local/bin/pylon.sh listen     # Stealth mode (monitor, txpower 10, random MAC, outbound blocked)
-sudo /usr/local/bin/pylon.sh loud       # Active mode (managed, random MAC, outbound allowed)
+sudo /usr/local/bin/pylon.sh listen     # LISTEN (monitor, txpower 10, random MAC, local IPv4/IPv6 output blocked on PYLON)
+sudo /usr/local/bin/pylon.sh loud       # Active mode (managed, random MAC, PYLON block removed)
 sudo /usr/local/bin/pylon.sh switch     # Toggle between modes
 sudo /usr/local/bin/pylon.sh audit      # Print current PYLON state
 sudo /usr/local/bin/pylon.sh boot-listen on   # Auto start in listen mode at boot
