@@ -40,25 +40,40 @@ nft() {
   esac
 }
 exists() { return 0; }
-ip() { printf 'ip %s\n' "$*" >> "$TRACE"; }
-nmcli() { printf 'nmcli %s\n' "$*" >> "$TRACE"; }
+ip() {
+  printf 'ip %s\n' "$*" >> "$TRACE"
+  if [[ $1 == -o ]]; then
+    echo "1: PYLON: <$FLAGS> mtu 1500"
+  elif [[ $* == 'link set PYLON up' && $FAIL_STEP == recovery ]]; then
+    return 1
+  fi
+}
+nmcli() {
+  printf 'nmcli %s\n' "$*" >> "$TRACE"
+  if [[ $1 == -g ]]; then echo "$OWNER"; fi
+}
 macchanger() { return 0; }
 iwconfig() { return 0; }
 iw() {
   printf 'iw %s\n' "$*" >> "$TRACE"
-  [[ "$FAIL_STEP" != mode ]] || return 74
+  [[ "$FAIL_STEP" != mode && "$FAIL_STEP" != recovery ]] || return 74
   printf '%s\n' "${*: -1}" > "$MODE"
 }
-curr_mode() { cat "$MODE"; }
+curr_mode() {
+  local mode=managed
+  if [[ -f "$MODE" ]]; then mode=$(cat "$MODE"); fi
+  echo "confirmed $mode" >> "$TRACE"
+  echo "$mode"
+}
 '''
 
 class Tests(unittest.TestCase):
-    def run_case(self, script, command, fail='', existing=False):
+    def run_case(self, script, command, fail='', existing=False, flags='BROADCAST', owner='yes'):
         with tempfile.TemporaryDirectory() as tmp:
             paths = {k: Path(tmp) / k for k in ('TRACE', 'CHECKED', 'APPLIED', 'EXISTS', 'MODE')}
             if existing:
                 paths['EXISTS'].touch()
-            env = dict(os.environ, **{k: str(v) for k, v in paths.items()}, FAIL_STEP=fail)
+            env = dict(os.environ, **{k: str(v) for k, v in paths.items()}, FAIL_STEP=fail, FLAGS=flags, OWNER=owner)
             p = subprocess.run(['bash', '-c', PREAMBLE + MOCK + '\n' + command, 'fixture', str(script)], env=env, text=True, capture_output=True, timeout=15)
             read = lambda k: paths[k].read_text() if paths[k].exists() else ''
             return p, read('TRACE'), read('CHECKED'), read('APPLIED')
@@ -112,6 +127,29 @@ class Tests(unittest.TestCase):
                     self.assertNotIn('ip link set PYLON up', trace)
                     self.assertEqual(trace.splitlines().count('-f -'), 1)
                     self.assertNotIn('=>', p.stdout)
+
+    def test_listen_success(self):
+        for script in SCRIPTS:
+            p, trace, _, applied = self.run_case(script, 'listen_mode', flags='UP')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            lines = trace.splitlines()
+            self.assertEqual(lines.count('-f -'), 1)
+            self.assertIn('add element inet pylon ifaces', applied)
+            order = [lines.index(x) for x in ('-f -', 'ip link set PYLON down',
+                     'iw dev PYLON set type monitor', 'confirmed monitor', 'ip link set PYLON up')]
+            self.assertEqual(order, sorted(order))
+
+    def test_listen_recovery(self):
+        for script in SCRIPTS:
+            for owner, fail in [('yes', 'mode'), ('no', 'mode'), ('', 'mode'), ('yes', 'recovery')]:
+                p, trace, _, applied = self.run_case(script, 'listen_mode', fail,
+                                                     flags='BROADCAST,UP,LOWER_UP', owner=owner)
+                self.assertEqual(p.returncode, 1)
+                self.assertIn('add element inet pylon ifaces', applied)
+                self.assertEqual(trace.splitlines().count('-f -'), 1)
+                self.assertEqual('ip link set PYLON up' in trace, bool(owner))
+                self.assertEqual('managed yes' in trace, owner == 'yes' and fail == 'mode')
+                self.assertEqual('skipped or incomplete' in p.stderr, not owner or fail == 'recovery')
 
     def test_loud_clears_only_after_mode_and_link_are_ready(self):
         for script in SCRIPTS:
