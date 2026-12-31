@@ -4,6 +4,8 @@ Inventory checked 2026-12-30. Dates for commits use UTC. GitHub Release publicat
 
 ## Unreleased
 
+- Added a [read-only CLI installation preview](docs/install-plan.md).
+
 ### Development launcher
 
 - Added a source VERSION file and read-only version, doctor and status commands.
