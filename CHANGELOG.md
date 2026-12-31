@@ -4,6 +4,12 @@ Inventory checked 2026-12-30. Dates for commits use UTC. GitHub Release publicat
 
 ## Unreleased
 
+### Development launcher
+
+- Added a source VERSION file and read-only version, doctor and status commands.
+- Corrected checkout instructions and identified reserved module names.
+- The development label is independent of release tags and installed components.
+
 ### develop
 
 - 2026-12-30 · [e083bf1](https://github.com/exterus/PYLON/commit/e083bf1a65a7f6258e5ed3462f6102009fa00c65) introduced restricted evidence ingestion, normalization and defensive telemetry.
